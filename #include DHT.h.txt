@@ -1,0 +1,64 @@
+#include <DHT.h>
+
+// -------- PIN DEFINITIONS --------
+#define GAS_SENSOR_PIN 34      // MQ sensor analog pin
+#define DHT_PIN 4              // DHT data pin
+#define FAN_PWM_PIN 18         // PWM output pin
+
+// -------- DHT SETTINGS --------
+#define DHTTYPE DHT11          // Change to DHT22 if used
+DHT dht(DHT_PIN, DHTTYPE);
+
+// -------- PWM SETTINGS --------
+#define PWM_CHANNEL 0
+#define PWM_FREQ 25000         // 25 kHz PWM
+#define PWM_RESOLUTION 8       // 8-bit resolution (0–255)
+
+// -------- THRESHOLDS --------
+#define GAS_LOW 1500
+#define GAS_HIGH 2500
+#define TEMP_LOW 35            // °C
+#define TEMP_HIGH 45           // °C
+
+void setup() {
+  Serial.begin(115200);
+
+  // Initialize DHT
+  dht.begin();
+
+  // Setup PWM
+  ledcSetup(PWM_CHANNEL, PWM_FREQ, PWM_RESOLUTION);
+  ledcAttachPin(FAN_PWM_PIN, PWM_CHANNEL);
+
+  Serial.println("Automated Kitchen Exhaust System Started");
+}
+
+void loop() {
+
+  int gasValue = analogRead(GAS_SENSOR_PIN);
+  float temperature = dht.readTemperature();
+
+  Serial.print("Gas: ");
+  Serial.print(gasValue);
+  Serial.print(" | Temp: ");
+  Serial.println(temperature);
+
+  // ---------- CONTROL LOGIC ----------
+  if (gasValue < GAS_LOW && temperature < TEMP_LOW) {
+    // Fan OFF
+    ledcWrite(PWM_CHANNEL, 0);
+    Serial.println("Fan OFF");
+  }
+  else if (gasValue >= GAS_LOW || temperature >= TEMP_LOW) {
+    // Medium speed
+    ledcWrite(PWM_CHANNEL, 120);
+    Serial.println("Fan ON - Medium Speed");
+  }
+  if (gasValue >= GAS_HIGH || temperature >= TEMP_HIGH) {
+    // High speed
+    ledcWrite(PWM_CHANNEL, 255);
+    Serial.println("Fan ON - High Speed");
+  }
+
+  delay(2000);
+}
